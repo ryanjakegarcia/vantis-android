@@ -1,111 +1,136 @@
-# ShelfLife
+# Vantis
 
-CPSC 411A final project. An Android pantry tracker written in Kotlin with Jetpack Compose.
+CPSC 411A final project. A native Android client for **vantisd**, the service manager that runs my
+home server fleet (OG-Vantis). Kotlin + Jetpack Compose.
 
 ## Team Members
 - Ryan Garcia (GitHub: ryanjakegarcia)
-<!-- add remaining teammates: - Name (GitHub: handle) -->
 
 ## Project Description
-ShelfLife keeps a running inventory of the food in your fridge, freezer and pantry, with a
-best-by date on every item. The home screen sorts everything by urgency and highlights what
-is expiring soon or already expired, so you can cook it, freeze it, or toss it before it
-quietly goes bad in the back of the fridge. Items can be added, edited, consumed one at a
-time, or swiped away (with undo). A settings screen lets each user tune what "expiring soon"
-means, how the list is sorted, and the app theme.
+Vantis is a phone-sized control room for a headless Linux box that hosts game servers, a media
+server, a Matrix homeserver, a livestream relay and a few GPU jobs. The box already runs
+[vantisd](https://github.com/ryanjakegarcia) (a Go daemon with a JSON API) behind WireGuard.
+This app signs in to that daemon, lists every managed service with its live status and health
+check, lets you start / stop / restart them, tail their logs, and watch the host's GPU, disks,
+network interfaces and firewall drift. Everything is reachable only over the WireGuard overlay,
+so the app is useless to anyone who is not a peer, and the server's own policy decides what
+each account may touch.
+
+A **demo mode** with canned data is built in so the app can be shown in class without a tunnel.
 
 ## Problem the Application Solves
-Households throw away a large share of the groceries they buy, mostly because nobody remembers
-what is in the fridge or when it expires. ShelfLife gives you a single glanceable list, colour
-coded by urgency, so wasted food (and money) goes down.
+Managing that server from a phone today means opening a browser, finding the dashboard URL,
+typing a token and squinting at an htmx page. When a friend messages "is Valheim up?" or a GPU
+job wedges, the answer should be one tap away with the state cached from the last time the
+phone had a tunnel. Vantis is that tap: a native list that loads instantly from Room, refreshes
+over the API, and turns the daemon's admission rules (there is not enough VRAM for that) into a
+plain dialog instead of a 409.
 
 ## Main Features
-- **Pantry overview** with live counts of total / expiring soon / expired items and filter chips
-  (All, Expiring soon, Expired, Fresh).
-- **Colour-coded expiry badges** ("Expires tomorrow", "Expired 2 days ago") computed from a
-  single, unit-tested rule shared by every screen.
-- **Add / Edit item form** with validation, category and storage-location chips, Material 3
-  date picker, and optional notes.
-- **Item detail** with "Used one" / "Add one" quantity controls and a confirm-before-delete dialog.
-- **Swipe-to-delete with Undo** snackbar on the pantry list.
-- **Settings** (persisted): expiring-soon window (1–14 days), sort order, light / dark / system theme.
-- **Proper UI states**: loading spinner, empty pantry, empty filter result, item-not-found,
-  form validation errors.
-- **Seed data** on first launch so the demo is never an empty screen.
+- **Sign in** with the same user name / password as the web dashboard. The 30-day session cookie
+  is stored in DataStore and attached to every request. Wrong password, lockout, unreachable
+  server and TLS failures each get a distinct message.
+- **Services** screen: running / healthy / failing / skipped counts, filter chips
+  (All, Running, Stopped, Problems), colour-coded status + health per service, uptime,
+  VRAM requirement, one-tap Start, pull-to-refresh, optional auto-refresh.
+- **Offline snapshot**: the last fetched list lives in Room, so the screen still renders when the
+  tunnel is down, with a banner saying how old the data is and why the refresh failed.
+- **Service detail**: unit, scope, boot policy, restarts, health detail, GPU admission verdict,
+  action buttons rendered from the server's `allowed` list (not from the manifest), stop /
+  restart confirmation, and a journald log tail in monospace.
+- **GPU admission dialog**: when the daemon answers 409 because the card is full, the app shows
+  who holds the VRAM and offers "Start anyway" (sends `confirm=vram`).
+- **Host** screen: GPU temperature and VRAM holders, interfaces with drift warnings, disks with
+  usage bars, NFS exports, firewall rule count and drift against the manifests.
+- **Settings**: account / sign out, auto-refresh interval, log tail length (DataStore).
+- **Demo mode** with an in-memory fake server whose actions really mutate state.
 
 ## Technologies Used
-- Kotlin 2.0
-- Jetpack Compose + Material 3 (entire UI)
-- Navigation Compose (screen transitions with typed route arguments)
-- ViewModel + StateFlow (state management, survives rotation)
-- Room 2.6 (persistent pantry database, Flow-based queries)
-- Jetpack DataStore Preferences (persistent user settings)
-- Kotlin Coroutines / Flow
-- JUnit 4 (unit tests for the expiry business rule)
-- Gradle 8.11, Android Gradle Plugin 8.7, KSP for Room codegen
+- Kotlin 2.0, Coroutines + Flow
+- Jetpack Compose + Material 3 (entire UI), Navigation Compose
+- ViewModel + StateFlow, `viewModelFactory` dependency injection
+- **Retrofit 2.11 + OkHttp 4** with **kotlinx.serialization** for the REST API
+- **Room 2.6** for the cached service list
+- **Jetpack DataStore** for server URL, session cookie and preferences
+- JUnit 4 (DTO parsing tests against real server JSON)
+- Gradle 8.11, AGP 8.7, KSP
 
 ## Architecture Overview
-MVVM with a strict one-way flow: the UI only renders state and sends events; ViewModels own
-state and logic; repositories own data.
+MVVM, one-way data flow. The UI renders a `UiState` and sends events; ViewModels own state;
+one repository owns all three data sources.
 
 ```
-┌─────────────────────── UI layer (Compose) ───────────────────────┐
-│  PantryScreen   ItemDetailScreen   EditItemScreen   SettingsScreen│
-│        ▲ collectAsStateWithLifecycle()        │ events (lambdas)  │
-└────────┼──────────────────────────────────────┼───────────────────┘
-         │ StateFlow<UiState>                   ▼
-┌─────────────────── Logic layer (ViewModels) ─────────────────────┐
-│ PantryViewModel  ItemDetailViewModel  EditItemViewModel  Settings │
-│   combine(room flow, datastore flow, filter) -> sealed UiState    │
-└────────┬─────────────────────────────────────────────────────────┘
-         │ suspend fun / Flow
-┌─────────────────── Data layer ───────────────────────────────────┐
-│ PantryRepository ──► PantryDao ──► Room (shelflife.db)            │
-│ SettingsRepository ──► DataStore<Preferences>                     │
-│ expiryStatus() pure business rule (unit tested)                   │
+┌──────────────────────── UI (Compose) ─────────────────────────┐
+│ LoginScreen  ServicesScreen  ServiceDetailScreen  HostScreen   │
+│ SettingsScreen        collectAsStateWithLifecycle()  / events  │
+└──────────────┬──────────────────────────────────▲──────────────┘
+               │ StateFlow<UiState>               │ fun calls
+┌──────────────▼──────────── ViewModels ──────────┴──────────────┐
+│ LoginVM  ServicesVM  ServiceDetailVM  HostVM  SettingsVM        │
+│   sealed UiState { Loading | Failed | Content }                  │
+└──────────────┬─────────────────────────────────────────────────┘
+               │
+┌──────────────▼──────────── Data ────────────────────────────────┐
+│ FleetRepository                                                  │
+│   ├─ VantisApi (Retrofit)  ──HTTPS over WireGuard──►  vantisd    │
+│   │     └─ DemoVantisApi (same interface, in-memory)             │
+│   ├─ ServiceDao (Room)      last-seen snapshot, offline reads    │
+│   └─ SettingsRepository (DataStore)  base URL, session, prefs    │
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-- **UI layer:** `ui/` package. Each screen is a stateless composable fed by a ViewModel.
-  Screens never touch Room or DataStore. `ShelfLifeNavHost` holds every route in one `Routes` object.
-- **Logic layer:** one ViewModel per screen, created through `AppViewModelProvider` (a
-  `viewModelFactory` that injects repositories from the `Application`). Screen-scoped state lives in
-  the ViewModel; app-scoped state (theme) is read directly from DataStore in `MainActivity`.
-- **Data layer:** `data/` package. `PantryItem` entity, `PantryDao`, `ShelfLifeDatabase`,
-  `PantryRepository`, `SettingsRepository`.
-- **State management:** `MutableStateFlow` in ViewModels, exposed as read-only `StateFlow`,
-  combined with Room/DataStore flows via `combine` + `stateIn`. UI states are sealed interfaces
-  (`Loading` / `Content` / `NotFound`) so every branch is handled explicitly. Form state is a
-  single data class with validation fields.
+- **UI layer** (`ui/`): stateless screens, one per route. `VantisNavHost` owns the routes; login
+  replaces the back stack so Back never returns to the form. Start destination is chosen from
+  DataStore (signed in → fleet, else → login).
+- **Logic layer**: one ViewModel per screen built by `AppViewModelProvider`. `ServicesViewModel`
+  combines the Room flow, the DataStore flow, the filter and the refresh/error flags into a single
+  sealed `ServicesUiState`, so offline-with-cache, offline-without-cache, loading and content are
+  all explicit branches.
+- **Data layer** (`data/`): `FleetRepository` is the only class that knows about Retrofit, Room or
+  DataStore. It swaps the live client for `DemoVantisApi` when demo mode is on, maps HTTP failures
+  to a small `FleetError` type, and writes every successful fetch into Room.
+- **Auth**: `POST /login` (form) → 303 + `vantisd_session` cookie. OkHttp has redirects disabled so
+  the cookie is visible; an interceptor adds it to every later request. A 401 flips
+  `sessionExpired` and the list shows a "Sign in" action.
 
 ## Screens
 
 | Screen | Description | Screenshot |
 |--------|-------------|------------|
-| Pantry (home) | Counts, filter chips, sorted list with expiry badges, swipe-to-delete, FAB to add | <img src="docs/screenshots/01_pantry.png" width="220"> |
-| Item detail | Status card, quantity / location / notes, Used one / Add one, edit & delete | <img src="docs/screenshots/02_detail.png" width="220"> |
-| Add / Edit item | Validated form, category & location chips, date picker | <img src="docs/screenshots/03_edit.png" width="220"> |
-| Settings | Expiring-soon window slider, sort order, theme (DataStore) | <img src="docs/screenshots/04_settings.png" width="220"> |
-| Dark theme | Theme preference persists across restarts | <img src="docs/screenshots/05_pantry_dark.png" width="220"> |
-| Validation state | Error shown when saving with an empty name | <img src="docs/screenshots/06_validation.png" width="220"> |
+| Login | Server, user name, password; demo-mode shortcut | <img src="docs/screenshots/01_login.png" width="200"> |
+| Login (error) | Real 401 from `fleet.vantis.nexus` over WireGuard | <img src="docs/screenshots/02_login_error.png" width="200"> |
+| Services | Counts, filters, status + health, quick start | <img src="docs/screenshots/03_services.png" width="200"> |
+| Services (Problems filter) | Restart loops, failed health checks, drift | <img src="docs/screenshots/04_problems.png" width="200"> |
+| Service detail | Status card, actions, unit facts, log tail | <img src="docs/screenshots/05_detail.png" width="200"> |
+| Confirm dialog | Stop / restart a running service | <img src="docs/screenshots/06_confirm.png" width="200"> |
+| GPU admission blocked | Server 409 turned into a dialog with holders | <img src="docs/screenshots/07_blocked.png" width="200"> |
+| Host | GPU, interfaces, storage, firewall | <img src="docs/screenshots/09_host.png" width="200"> |
+| Settings | Account, auto-refresh, log length | <img src="docs/screenshots/10_settings.png" width="200"> |
 
 ## Installation / Run Instructions
 1. Clone the repo:
    ```bash
-   git clone https://github.com/ryanjakegarcia/shelflife.git
+   git clone https://github.com/ryanjakegarcia/vantis-android.git
    ```
-2. Open the folder in Android Studio (Ladybug 2024.2 or newer; needs JDK 17+).
-3. Let Gradle sync. Required SDK components: Android 15 (API 35) platform and Build-Tools 35.
-4. Run the `app` configuration on an emulator or device running Android 8.0 (API 26) or newer.
+2. Open in Android Studio (Ladybug 2024.2 or newer, JDK 17+). Let Gradle sync; it needs the
+   Android 15 (API 35) platform and Build-Tools 35.
+3. Run the `app` configuration on an emulator or device (Android 8.0 / API 26+).
+4. On the login screen either tap **"No tunnel? Try demo mode"**, or connect the device to the
+   WireGuard overlay and sign in with a vantisd admin account.
 
-Command line alternative:
+Command line:
 ```bash
-./gradlew assembleDebug          # builds app/build/outputs/apk/debug/app-debug.apk
-./gradlew testDebugUnitTest      # runs unit tests
+./gradlew assembleDebug          # app/build/outputs/apk/debug/app-debug.apk
+./gradlew testDebugUnitTest      # DTO parsing tests
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
 ## Team Member Contributions
-- **Ryan Garcia:** project setup, data layer (Room, DataStore), ViewModels, all four screens,
-  navigation, theme, unit tests, README.
-<!-- add teammates' contributions here -->
+- **Ryan Garcia:** everything — vantisd API integration, data layer (Retrofit, Room, DataStore),
+  ViewModels, all five screens, navigation, demo server, tests, README.
+
+## Roadmap
+- Live log streaming via the daemon's SSE endpoints
+- Console input for stdin-driven game servers (`/api/services/{name}/console`)
+- Friend-tier accounts through the portal channel (view + start only)
+- Uptime Kuma bars on service cards

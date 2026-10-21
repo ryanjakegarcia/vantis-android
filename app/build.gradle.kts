@@ -2,15 +2,16 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
 }
 
 android {
-    namespace = "com.cpsc411a.shelflife"
+    namespace = "com.cpsc411a.vantis"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.cpsc411a.shelflife"
+        applicationId = "com.cpsc411a.vantis"
         minSdk = 26
         targetSdk = 35
         versionCode = 1
@@ -62,8 +63,15 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
 
-    // DataStore (user preferences)
+    // DataStore (user preferences + session)
     implementation(libs.androidx.datastore.preferences)
+
+    // REST API client
+    implementation(libs.retrofit)
+    implementation(libs.retrofit.kotlinx.serialization)
+    implementation(libs.okhttp)
+    implementation(libs.okhttp.logging)
+    implementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

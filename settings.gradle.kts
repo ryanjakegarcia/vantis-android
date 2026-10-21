@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ShelfLife"
+rootProject.name = "Vantis"
 include(":app")

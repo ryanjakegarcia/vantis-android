@@ -4,11 +4,11 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- simple leaf / shelf glyph -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M30,70 H78 V76 H30 Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,28 C40,28 32,40 32,52 C32,60 38,66 46,66 C58,66 66,54 66,42 L66,34 C62,30 58,28 54,28 Z M46,60 C44,52 48,42 58,36 C52,44 48,52 46,60 Z" />
+    <!-- server rack: three slots, status LEDs -->
+    <path android:fillColor="#E2E8F0" android:pathData="M32,30 H76 A4,4 0 0 1 80,34 V42 A4,4 0 0 1 76,46 H32 A4,4 0 0 1 28,42 V34 A4,4 0 0 1 32,30 Z" />
+    <path android:fillColor="#E2E8F0" android:pathData="M32,50 H76 A4,4 0 0 1 80,54 V62 A4,4 0 0 1 76,66 H32 A4,4 0 0 1 28,62 V54 A4,4 0 0 1 32,50 Z" />
+    <path android:fillColor="#E2E8F0" android:pathData="M32,70 H76 A4,4 0 0 1 80,74 V82 A4,4 0 0 1 76,86 H32 A4,4 0 0 1 28,82 V74 A4,4 0 0 1 32,70 Z" />
+    <path android:fillColor="#22C55E" android:pathData="M70,38 m-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0" />
+    <path android:fillColor="#22C55E" android:pathData="M70,58 m-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0" />
+    <path android:fillColor="#F59E0B" android:pathData="M70,78 m-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0" />
 </vector>

@@ -58,7 +58,6 @@ class DemoVantisApi : VantisApi {
             health = HealthCheck("showdown-client", "pass", "port 8101 open"), sinceHours = 30)
         svc("kakuna", "Gen 3 OU search bot", "off", std, scope = "user", vram = 1024)
         svc("qwen", "Local LLM inference (needs the GPU)", "off", std, vram = 5000)
-        svc("colibri", "Speech-to-text worker", "off", std, scope = "user", vram = 5540)
         svc("steno-worker", "Transcription queue worker", "loop", std, boot = "enabled", vram = 3000,
             health = HealthCheck("steno-worker", "fail", "restart loop (4 in 10m)", "exit status 1"), restarts = 4, sinceHours = 0)
         svc("uptime-kuma", "Status page", "ok", std, boot = "enabled",

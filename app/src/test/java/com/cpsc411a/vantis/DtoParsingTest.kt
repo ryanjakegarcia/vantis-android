@@ -57,10 +57,10 @@ class DtoParsingTest {
 
     @Test
     fun `blocked action response carries the admission verdict`() {
-        val json = """{"blocked":true,"message":"GPU admission blocked","admit":{"blocked":true,"unknown":false,"reason":"needs 5000 MB","required_mb":5000,"free_mb":1200,"holders":["colibri (5540 MB)"]}}"""
+        val json = """{"blocked":true,"message":"GPU admission blocked","admit":{"blocked":true,"unknown":false,"reason":"needs 5000 MB","required_mb":5000,"free_mb":1200,"holders":["steno-worker (3000 MB)"]}}"""
         val a = vantisJson.decodeFromString(ActionResponse.serializer(), json)
         assertTrue(a.blocked)
         assertEquals(5000, a.admit?.requiredMb)
-        assertEquals(listOf("colibri (5540 MB)"), a.admit?.holders)
+        assertEquals(listOf("steno-worker (3000 MB)"), a.admit?.holders)
     }
 }

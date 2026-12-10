@@ -56,6 +56,10 @@ plain dialog instead of a 409.
 - Gradle 8.11, AGP 8.7, KSP
 
 ## Architecture Overview
+
+For a file-by-file walkthrough (where data is stored, how a screen gets its state, how to
+inspect the database live), see [docs/CODE_TOUR.md](docs/CODE_TOUR.md).
+
 MVVM, one-way data flow. The UI renders a `UiState` and sends events; ViewModels own state;
 one repository owns all three data sources.
 

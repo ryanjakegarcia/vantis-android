@@ -128,7 +128,6 @@ fun ServiceDetailScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(b.message)
                     b.admit?.let { a ->
-                        Text("Needs ${a.requiredMb} MB, ${a.freeMb} MB free.", style = MaterialTheme.typography.bodySmall)
                         if (a.holders.isNotEmpty()) Text("Holding the card: ${a.holders.joinToString()}", style = MaterialTheme.typography.bodySmall)
                         if (a.yieldable.isNotEmpty()) Text("Could be stopped: ${a.yieldable.joinToString()}", style = MaterialTheme.typography.bodySmall)
                     }
@@ -232,7 +231,11 @@ private fun DetailContent(
                         KV("VRAM needed", "${service.vramMb} MB")
                         extras.admit?.let { a ->
                             HorizontalDivider(Modifier.padding(vertical = 6.dp))
-                            KV("GPU admission", if (a.blocked) "blocked: ${a.reason}" else "fits (${a.freeMb} MB free)")
+                            KV("GPU admission", when {
+                                service.running -> "holding ${service.vramMb} MB"
+                                a.blocked -> "blocked: ${a.reason}"
+                                else -> "fits (${a.freeMb} MB free)"
+                            })
                         }
                     }
                 }

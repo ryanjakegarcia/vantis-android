@@ -128,7 +128,7 @@ class ServicesViewModel(
             val r = repository.runAction(name, action)
             _message.value = when (r) {
                 is com.cpsc411a.vantis.data.ActionResult.Done -> r.message
-                is com.cpsc411a.vantis.data.ActionResult.Blocked -> "Blocked: ${r.message}"
+                is com.cpsc411a.vantis.data.ActionResult.Blocked -> "${r.message}. Open $name to start anyway."
                 is com.cpsc411a.vantis.data.ActionResult.Failed -> r.error.describe()
             }
             refresh(silent = true)

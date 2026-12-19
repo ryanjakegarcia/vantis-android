@@ -122,6 +122,13 @@ one repository owns all three data sources.
 4. On the login screen either tap **"No tunnel? Try demo mode"**, or connect the device to the
    WireGuard overlay and sign in with a vantisd admin account.
 
+Quickest demo without Android Studio (needs only the Android SDK and an emulator):
+```bash
+./demo.sh            # start an emulator, build + install, open on the login screen
+./demo.sh storage    # show where data lives: code, live Room table, DataStore keys
+./demo.sh reset      # back to a clean login screen
+```
+
 Command line:
 ```bash
 ./gradlew assembleDebug          # app/build/outputs/apk/debug/app-debug.apk

@@ -145,3 +145,6 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 - Console input for stdin-driven game servers (`/api/services/{name}/console`)
 - Friend-tier accounts through the portal channel (view + start only)
 - Uptime Kuma bars on service cards
+
+## AI Disclosure
+- AI was used to help organize the project, manage the repository. and generate snippets of skeleton code. All code was reviewed and tested by Ryan Garcia.
